@@ -98,7 +98,20 @@ export function CardText({ card }: { card: Card }) {
   );
 }
 
-export function CardModal({ db, card, onClose, children }: { db: Db; card: Card; onClose: () => void; children?: ReactNode }) {
+export function CardModal({
+  db,
+  card,
+  onClose,
+  children,
+  actions,
+}: {
+  db: Db;
+  card: Card;
+  onClose: () => void;
+  children?: ReactNode;
+  /** Sticky bar at the bottom of the modal (always visible on phones). */
+  actions?: ReactNode;
+}) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -139,6 +152,7 @@ export function CardModal({ db, card, onClose, children }: { db: Db; card: Card;
             </ul>
           </details>
         </div>
+        {actions && <div className="modal-actions">{actions}</div>}
       </div>
     </div>
   );

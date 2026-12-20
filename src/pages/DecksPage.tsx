@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { Db } from '../data';
 import { importDeck } from '../deckText';
 import { checkDeck, deckStats, isLegal } from '../legality';
-import { newDeck, saveDeck, useDecks, useStore } from '../store';
+import { deleteDeck, newDeck, saveDeck, useDecks, useStore } from '../store';
 import { CardImage } from '../components/CardBits';
 
 export function DecksPage({ db }: { db: Db }) {
@@ -53,7 +53,8 @@ export function DecksPage({ db }: { db: Db }) {
             .map((e) => db.byId.get(e.id))
             .find((c) => c?.category === 'Pokemon' && /ex$|^Mega /.test(c.name)) ?? db.byId.get(d.cards[0]?.id);
           return (
-            <Link key={d.id} to={`/decks/${d.id}`} className="deck-card">
+            <div key={d.id} className="deck-item">
+            <Link to={`/decks/${d.id}`} className="deck-card">
               <div className="deck-cover">{cover && <CardImage card={cover} />}</div>
               <div>
                 <strong>{d.name}</strong>
@@ -63,6 +64,13 @@ export function DecksPage({ db }: { db: Db }) {
                 <span className={isLegal(issues) ? 'pill ok' : 'pill ko'}>{isLegal(issues) ? 'Légal Standard' : 'Non légal'}</span>
               </div>
             </Link>
+            <button
+              className="danger deck-delete"
+              onClick={() => confirm(`Supprimer le deck « ${d.name} » ?`) && deleteDeck(d.id)}
+            >
+              Supprimer
+            </button>
+            </div>
           );
         })}
         {!decks.length && <p className="muted">Aucun deck pour l'instant.</p>}

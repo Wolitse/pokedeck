@@ -64,8 +64,22 @@ a { color: inherit; text-decoration: none; }
 .chip.on { background: var(--text); color: var(--bg); border-color: var(--text); }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.7rem; }
-.tile { position: relative; padding: 0; border: none; background: none; border-radius: 9px; transition: transform 0.1s; }
+.tile { position: relative; border-radius: 9px; transition: transform 0.1s; }
 .tile:hover { transform: translateY(-2px); }
+.tile-open { display: block; width: 100%; padding: 0; border: none; background: none; border-radius: 9px; }
+.tile-add {
+  position: absolute; bottom: 6px; right: 6px; width: 38px; height: 38px; padding: 0; border-radius: 50%;
+  background: var(--accent); color: #1a1a1a; border: 2px solid #1a1a1a; font-size: 1.5rem; font-weight: 800; line-height: 1;
+  box-shadow: 0 2px 6px #0008;
+}
+.usage, .in-deck { pointer-events: none; }
+.modal-actions {
+  grid-column: 1 / -1; position: sticky; bottom: -1.2rem; margin: 0 -1.2rem -1.2rem; padding: 0.8rem 1.2rem; z-index: 2;
+  background: var(--panel-2); border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: center; gap: 1rem;
+}
+.modal-actions button { width: 52px; height: 52px; padding: 0; border-radius: 14px; font-size: 1.6rem; font-weight: 700; }
+.modal-actions .count { min-width: 7rem; text-align: center; font-weight: 700; }
+.icon-btn { padding: 0.4rem 0.7rem; }
 .card-img { width: 100%; aspect-ratio: 63 / 88; object-fit: cover; border-radius: 4.5% / 3.2%; display: block; background: var(--panel-2); }
 .card-fallback { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #0008; }
 .usage { position: absolute; top: 6px; right: 6px; background: rgba(0, 0, 0, 0.78); color: var(--accent); font-size: 0.75rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
@@ -75,7 +89,7 @@ a { color: inherit; text-decoration: none; }
 
 .modal-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; padding: 1rem; }
 .modal { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; max-width: 900px; width: 100%; max-height: 92dvh; overflow: auto; display: grid; grid-template-columns: minmax(0, 340px) 1fr; gap: 1.2rem; padding: 1.2rem; }
-.modal .close { position: absolute; top: 8px; right: 10px; font-size: 1.4rem; line-height: 1; padding: 0.2rem 0.6rem; background: none; border: none; }
+.modal .close { position: absolute; top: 6px; right: 6px; z-index: 3; width: 40px; height: 40px; font-size: 1.6rem; line-height: 1; padding: 0; background: var(--panel-2); border-radius: 50%; }
 .modal-body { display: flex; flex-direction: column; gap: 0.4rem; }
 .card-text-head { display: flex; align-items: center; gap: 0.5rem; padding-right: 2rem; }
 .card-text p { margin: 0.3rem 0; }
@@ -89,6 +103,8 @@ a { color: inherit; text-decoration: none; }
 details summary { cursor: pointer; color: var(--muted); }
 
 .deck-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0.8rem; margin-top: 1rem; }
+.deck-item { position: relative; }
+.deck-item .deck-delete { position: absolute; top: 8px; right: 8px; font-size: 0.8rem; padding: 0.3rem 0.6rem; }
 .deck-card { display: flex; gap: 0.8rem; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 0.7rem; }
 .deck-card p { margin: 0.2rem 0 0.4rem; }
 .deck-cover { width: 70px; flex: none; }
@@ -138,3 +154,4 @@ details summary { cursor: pointer; color: var(--muted); }
   .topbar nav a { padding: 0.4rem 0.5rem; }
   .bar-row { grid-template-columns: 1fr 70px 44px; }
 }
+.deck-item .deck-card { padding-right: 96px; }

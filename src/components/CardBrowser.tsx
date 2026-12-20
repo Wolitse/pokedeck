@@ -73,7 +73,20 @@ export function FilterBar({ value, onChange }: { value: Filters; onChange: (f: F
 
 const PAGE = 60;
 
-export function CardGrid({ db, cards, onPick, badge }: { db: Db; cards: Card[]; onPick: (c: Card) => void; badge?: (c: Card) => ReactNode }) {
+export function CardGrid({
+  db,
+  cards,
+  onPick,
+  onAdd,
+  badge,
+}: {
+  db: Db;
+  cards: Card[];
+  onPick: (c: Card) => void;
+  /** When set, each tile gets a separate "+" button; tapping the card itself only opens it. */
+  onAdd?: (c: Card) => void;
+  badge?: (c: Card) => ReactNode;
+}) {
   const [limit, setLimit] = useState(PAGE);
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => setLimit(PAGE), [cards]);
@@ -89,11 +102,18 @@ export function CardGrid({ db, cards, onPick, badge }: { db: Db; cards: Card[]; 
       <p className="muted small">{cards.length} cartes</p>
       <div className="grid">
         {cards.slice(0, limit).map((c) => (
-          <button key={c.id} className="tile" onClick={() => onPick(c)} title={c.name}>
-            <CardImage card={c} />
+          <div key={c.id} className="tile">
+            <button className="tile-open" onClick={() => onPick(c)} title={c.name}>
+              <CardImage card={c} />
+            </button>
             <UsageBadge db={db} card={c} />
             {badge?.(c)}
-          </button>
+            {onAdd && (
+              <button className="tile-add" onClick={() => onAdd(c)} aria-label={`Ajouter ${c.name}`}>
+                +
+              </button>
+            )}
+          </div>
         ))}
       </div>
       {limit < cards.length && <div ref={sentinel} className="sentinel" />}

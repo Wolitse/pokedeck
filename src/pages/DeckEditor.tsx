@@ -45,6 +45,13 @@ export function DeckEditor({ db }: { db: Db }) {
   const stats = deckStats(db, deck.cards);
   const legal = isLegal(issues);
 
+  const remove = () => {
+    if (confirm(`Supprimer le deck « ${deck.name} » ?`)) {
+      deleteDeck(deck.id);
+      nav('/decks');
+    }
+  };
+
   const copy = async () => {
     await navigator.clipboard.writeText(exportDeck(db, deck.cards));
     setCopied(true);
@@ -56,6 +63,7 @@ export function DeckEditor({ db }: { db: Db }) {
       <div className="row">
         <input className="deck-name" value={deck.name} onChange={(e) => update({ name: e.target.value })} />
         <span className={legal ? 'pill ok' : 'pill ko'}>{legal ? 'Légal Standard' : 'Non légal'}</span>
+        <button className="danger icon-btn" onClick={remove} aria-label="Supprimer le deck">Supprimer</button>
       </div>
       <div className="tabs mobile-only">
         <button className={tab === 'search' ? 'chip on' : 'chip'} onClick={() => setTab('search')}>Ajouter des cartes</button>
@@ -67,10 +75,11 @@ export function DeckEditor({ db }: { db: Db }) {
           <CardGrid
             db={db}
             cards={results}
-            onPick={(c) => add(c, 1)}
+            onPick={setOpen}
+            onAdd={(c) => add(c, 1)}
             badge={(c) => (counts.get(c.id) ? <span className="in-deck">×{counts.get(c.id)}</span> : null)}
           />
-          <p className="muted small">Clic = ajouter 1 exemplaire. Clic sur une carte du deck pour voir son texte.</p>
+          <p className="muted small">Touche une carte pour la voir en grand, ou « + » pour l'ajouter au deck.</p>
         </section>
         <section className={`editor-deck ${tab === 'deck' ? '' : 'hide-mobile'}`}>
           <div className="panel">
@@ -115,29 +124,22 @@ export function DeckEditor({ db }: { db: Db }) {
           <textarea placeholder="Notes" rows={3} value={deck.notes ?? ''} onChange={(e) => update({ notes: e.target.value })} />
           <div className="row">
             <button onClick={copy}>{copied ? 'Copié !' : 'Copier la liste (PTCG Live)'}</button>
-            <div className="spacer" />
-            <button
-              className="danger"
-              onClick={() => {
-                if (confirm(`Supprimer « ${deck.name} » ?`)) {
-                  deleteDeck(deck.id);
-                  nav('/decks');
-                }
-              }}
-            >
-              Supprimer
-            </button>
           </div>
         </section>
       </div>
       {open && (
-        <CardModal db={db} card={open} onClose={() => setOpen(null)}>
-          <div className="row">
-            <button onClick={() => add(open, -1)}>−</button>
-            <strong>{counts.get(open.id) ?? 0} dans le deck</strong>
-            <button onClick={() => add(open, 1)}>+</button>
-          </div>
-        </CardModal>
+        <CardModal
+          db={db}
+          card={open}
+          onClose={() => setOpen(null)}
+          actions={
+            <>
+              <button onClick={() => add(open, -1)} disabled={!counts.get(open.id)} aria-label="Retirer un exemplaire">−</button>
+              <span className="count">{counts.get(open.id) ?? 0} dans le deck</span>
+              <button onClick={() => add(open, 1)} aria-label="Ajouter un exemplaire">+</button>
+            </>
+          }
+        />
       )}
     </main>
   );
