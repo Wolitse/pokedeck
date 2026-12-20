@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { signIn, signOut, sync, useStore } from '../store';
+import { signIn, signOut, sync, useStore, verifyCode } from '../store';
 import { supabase } from '../supabase';
 
 export function AccountPage() {
@@ -7,6 +7,7 @@ export function AccountPage() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState('');
+  const [code, setCode] = useState('');
 
   if (!supabase) {
     return (
@@ -30,7 +31,24 @@ export function AccountPage() {
           </div>
         </section>
       ) : sent ? (
-        <p>Un lien de connexion a été envoyé à {email}. Ouvre-le sur cet appareil.</p>
+        <form
+          className="panel"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setErr('');
+            try {
+              await verifyCode(email, code.trim());
+            } catch (x) {
+              setErr((x as Error).message);
+            }
+          }}
+        >
+          <p>Un email a été envoyé à <strong>{email}</strong>. Tape le code qu'il contient.</p>
+          <input inputMode="numeric" autoComplete="one-time-code" placeholder="Code" value={code} onChange={(e) => setCode(e.target.value)} />
+          <button className="primary">Se connecter</button>
+          <button type="button" onClick={() => setSent(false)}>Changer d'email</button>
+          {err && <p className="error small">{err}</p>}
+        </form>
       ) : (
         <form
           className="panel"
@@ -45,9 +63,9 @@ export function AccountPage() {
             }
           }}
         >
-          <p className="muted small">Connexion par lien magique envoyé par email, sans mot de passe.</p>
+          <p className="muted small">Connexion sans mot de passe : tu reçois un code par email.</p>
           <input type="email" required placeholder="ton@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <button className="primary">Recevoir le lien</button>
+          <button className="primary">Recevoir le code</button>
           {err && <p className="error small">{err}</p>}
         </form>
       )}

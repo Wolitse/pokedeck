@@ -123,6 +123,13 @@ export async function signIn(email: string) {
   if (error) throw error;
 }
 
+/** Signs in with the 6-digit code from the email (works inside the installed iPhone app too). */
+export async function verifyCode(email: string, token: string) {
+  if (!supabase) throw new Error('Supabase non configuré');
+  const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
+  if (error) throw error;
+}
+
 export async function signOut() {
   await supabase?.auth.signOut();
 }
