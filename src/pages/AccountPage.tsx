@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { signIn, signOut, sync, useStore, verifyCode } from '../store';
+import { signIn, signOut, signUp, sync, useStore } from '../store';
 import { supabase } from '../supabase';
 
 export function AccountPage() {
   const { session, syncing, error } = useStore();
+  const [mode, setMode] = useState<'in' | 'up'>('in');
   const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
+  const [password, setPassword] = useState('');
+  const [info, setInfo] = useState('');
   const [err, setErr] = useState('');
-  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
 
   if (!supabase) {
     return (
@@ -17,10 +19,10 @@ export function AccountPage() {
       </main>
     );
   }
-  return (
-    <main className="page narrow">
-      <h1>Compte</h1>
-      {session ? (
+  if (session) {
+    return (
+      <main className="page narrow">
+        <h1>Compte</h1>
         <section className="panel">
           <p>Connecté : <strong>{session.user.email}</strong></p>
           <p className="muted small">{syncing ? 'Synchronisation…' : 'Tes decks sont synchronisés entre tes appareils.'}</p>
@@ -30,45 +32,51 @@ export function AccountPage() {
             <button onClick={() => signOut()}>Se déconnecter</button>
           </div>
         </section>
-      ) : sent ? (
-        <form
-          className="panel"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setErr('');
-            try {
-              await verifyCode(email, code.trim());
-            } catch (x) {
-              setErr((x as Error).message);
+      </main>
+    );
+  }
+  return (
+    <main className="page narrow">
+      <h1>Compte</h1>
+      <form
+        className="panel"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setErr('');
+          setInfo('');
+          setBusy(true);
+          try {
+            if (mode === 'in') await signIn(email, password);
+            else if (await signUp(email, password)) {
+              setInfo('Compte créé. Clique sur le lien de confirmation reçu par email (il peut s’ouvrir dans Safari), puis reviens ici te connecter.');
+              setMode('in');
             }
-          }}
-        >
-          <p>Un email a été envoyé à <strong>{email}</strong>. Tape le code qu'il contient.</p>
-          <input inputMode="numeric" autoComplete="one-time-code" placeholder="Code" value={code} onChange={(e) => setCode(e.target.value)} />
-          <button className="primary">Se connecter</button>
-          <button type="button" onClick={() => setSent(false)}>Changer d'email</button>
-          {err && <p className="error small">{err}</p>}
-        </form>
-      ) : (
-        <form
-          className="panel"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setErr('');
-            try {
-              await signIn(email);
-              setSent(true);
-            } catch (x) {
-              setErr((x as Error).message);
-            }
-          }}
-        >
-          <p className="muted small">Connexion sans mot de passe : tu reçois un code par email.</p>
-          <input type="email" required placeholder="ton@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <button className="primary">Recevoir le code</button>
-          {err && <p className="error small">{err}</p>}
-        </form>
-      )}
+          } catch (x) {
+            setErr((x as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <div className="chips">
+          <button type="button" className={mode === 'in' ? 'chip on' : 'chip'} onClick={() => setMode('in')}>Se connecter</button>
+          <button type="button" className={mode === 'up' ? 'chip on' : 'chip'} onClick={() => setMode('up')}>Créer un compte</button>
+        </div>
+        <p className="muted small">Le compte sert à synchroniser tes decks entre ton Mac et ton téléphone.</p>
+        <input type="email" required autoComplete="email" placeholder="ton@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input
+          type="password"
+          required
+          minLength={6}
+          autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
+          placeholder="Mot de passe (6 caractères min.)"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <button className="primary" disabled={busy}>{mode === 'in' ? 'Se connecter' : 'Créer le compte'}</button>
+        {info && <p className="ok-text small">{info}</p>}
+        {err && <p className="error small">{err}</p>}
+      </form>
     </main>
   );
 }

@@ -114,20 +114,22 @@ export function useAuthSync() {
   }, []);
 }
 
-export async function signIn(email: string) {
+export async function signIn(email: string, password: string) {
   if (!supabase) throw new Error('Supabase non configuré');
-  const { error } = await supabase.auth.signInWithOtp({
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Email ou mot de passe incorrect.' : error.message);
+}
+
+/** Creates the account. Returns true when Supabase asks to confirm the email first. */
+export async function signUp(email: string, password: string): Promise<boolean> {
+  if (!supabase) throw new Error('Supabase non configuré');
+  const { data, error } = await supabase.auth.signUp({
     email,
+    password,
     options: { emailRedirectTo: window.location.origin + import.meta.env.BASE_URL },
   });
   if (error) throw error;
-}
-
-/** Signs in with the 6-digit code from the email (works inside the installed iPhone app too). */
-export async function verifyCode(email: string, token: string) {
-  if (!supabase) throw new Error('Supabase non configuré');
-  const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
-  if (error) throw error;
+  return !data.session;
 }
 
 export async function signOut() {
