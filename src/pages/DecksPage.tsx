@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import type { Db } from '../data';
+import { nextRotation, rotatesNext, type Db } from '../data';
 import { importDeck } from '../deckText';
 import { checkDeck, deckStats, isLegal } from '../legality';
 import { deleteDeck, newDeck, saveDeck, useDecks, useStore } from '../store';
@@ -49,6 +49,11 @@ export function DecksPage({ db }: { db: Db }) {
         {decks.map((d) => {
           const issues = checkDeck(db, d.cards);
           const stats = deckStats(db, d.cards);
+          const next = nextRotation(db);
+          const leaving = d.cards.reduce((n, e) => {
+            const c = db.byId.get(e.id);
+            return n + (c && rotatesNext(db, c) ? e.count : 0);
+          }, 0);
           const cover = d.cards
             .map((e) => db.byId.get(e.id))
             .find((c) => c?.category === 'Pokemon' && /ex$|^Mega /.test(c.name)) ?? db.byId.get(d.cards[0]?.id);
@@ -62,6 +67,7 @@ export function DecksPage({ db }: { db: Db }) {
                   {stats.total}/60 · {stats.pokemon} Pokémon · {stats.trainer} Dresseurs · {stats.energy} Énergies
                 </p>
                 <span className={isLegal(issues) ? 'pill ok' : 'pill ko'}>{isLegal(issues) ? 'Légal Standard' : 'Non légal'}</span>
+                {next && leaving > 0 && <p className="rot-text small">⟳ {leaving} carte{leaving > 1 ? 's' : ''} sortent en {next.label}</p>}
               </div>
             </Link>
             <button

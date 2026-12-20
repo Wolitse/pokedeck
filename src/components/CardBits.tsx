@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
-import { imageUrl, pct, usageOf, type Db } from '../data';
-import type { Card } from '../types';
+import { imageUrl, pct, rotationOf, rotatesNext, usageOf, type Db } from '../data';
+import type { Card, UpcomingSet } from '../types';
 
 const TYPE_COLORS: Record<string, string> = {
   Grass: '#3fa34d', Fire: '#e4572e', Water: '#2d8fe0', Lightning: '#f2c12e', Psychic: '#9b59b6',
@@ -34,6 +34,55 @@ export function CardImage({ card, quality = 'low' }: { card: Card; quality?: 'lo
       <EnergyIcon type={type} size={56} />
       <span>{card.name}</span>
     </div>
+  );
+}
+
+const fmtDate = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** Small corner tag on cards that leave Standard at the next rotation. */
+export function RotationBadge({ db, card }: { db: Db; card: Card }) {
+  if (!rotatesNext(db, card)) return null;
+  const r = rotationOf(db, card)!;
+  return (
+    <span className="rot-badge" title={`Sort du Standard en ${r.label}${r.official ? '' : ' (date estimée)'}`}>
+      ⟳ {r.label.replace(/^\w+ /, '')}
+    </span>
+  );
+}
+
+function StandardPanel({ db, card, upcoming }: { db: Db; card: Card; upcoming?: UpcomingSet }) {
+  if (upcoming) {
+    return (
+      <section className="panel">
+        <h3>Standard</h3>
+        <p>
+          Pas encore jouable : arrive avec <strong>{upcoming.en}</strong> le <strong>{fmtDate(upcoming.date)}</strong>.
+        </p>
+        <p className="muted small">
+          Texte traduit de la version japonaise ({upcoming.jpName}) : traduction non officielle, le texte anglais final peut différer.
+          {card.alreadyKnown && ' Une carte du même nom existe déjà en Standard (nouvelle version ou réimpression).'}
+        </p>
+      </section>
+    );
+  }
+  const r = rotationOf(db, card);
+  const next = rotatesNext(db, card);
+  return (
+    <section className={next ? 'panel rot-panel' : 'panel'}>
+      <h3>Standard</h3>
+      {r ? (
+        <p>
+          {next ? 'Sort du Standard ' : 'Jouable jusqu’à la rotation de '}
+          <strong>{next ? `en ${r.label}` : r.label}</strong> (marque {r.mark}
+          {r.official ? ', date officielle' : ', date estimée'}).
+        </p>
+      ) : (
+        <p>Énergie de base : toujours jouable, ne sort jamais du Standard.</p>
+      )}
+      {r && !r.official && (
+        <p className="muted small">La Pokémon Company n'a pas encore annoncé cette rotation : date estimée d'après les années précédentes.</p>
+      )}
+    </section>
   );
 }
 
@@ -104,6 +153,7 @@ export function CardModal({
   onClose,
   children,
   actions,
+  upcoming,
 }: {
   db: Db;
   card: Card;
@@ -111,6 +161,8 @@ export function CardModal({
   children?: ReactNode;
   /** Sticky bar at the bottom of the modal (always visible on phones). */
   actions?: ReactNode;
+  /** Set for cards from a not-yet-released expansion. */
+  upcoming?: UpcomingSet;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -127,7 +179,8 @@ export function CardModal({
         </div>
         <div className="modal-body">
           <CardText card={card} />
-          <section className="panel">
+          <StandardPanel db={db} card={card} upcoming={upcoming} />
+          {!upcoming && <section className="panel">
             <h3>En tournoi</h3>
             {u ? (
               <>
@@ -139,7 +192,7 @@ export function CardModal({
             ) : (
               <p className="muted">Pas vue dans les decklists récentes.</p>
             )}
-          </section>
+          </section>}
           {children}
           <details>
             <summary>{card.prints.length} impression(s)</summary>

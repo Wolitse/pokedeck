@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Card, FormatConfig, Meta } from './types';
+import type { Card, FormatConfig, Meta, Rotation, UpcomingSet } from './types';
 
 export interface Db {
   cards: Card[];
@@ -24,14 +24,22 @@ export function loadDb(): Promise<Db> {
       const cards: Card[] = c.cards;
       const byId = new Map<string, Card>();
       const byPrint = new Map<string, Card>();
+      for (const card of cards) byId.set(card.id, card);
       for (const card of cards) {
-        byId.set(card.id, card);
+        // Decks may reference an older print id (the main print changes when a card is reprinted).
+        for (const p of card.prints) if (!byId.has(p.id)) byId.set(p.id, card);
         for (const p of card.prints) {
           byPrint.set(p.id, card);
           byPrint.set(`${p.set.toUpperCase()}-${normNum(p.number)}`, card);
         }
       }
-      return { cards, byId, byPrint, meta, format: c.format, updated: c.updated };
+      // Usage stats are keyed by card id at build time: re-key them on the current ids.
+      const usage: Meta['cards'] = {};
+      for (const [k, u] of Object.entries(meta.cards as Meta['cards'])) {
+        const id = byId.get(k)?.id ?? k;
+        if (!usage[id] || usage[id].rate < u.rate) usage[id] = u;
+      }
+      return { cards, byId, byPrint, meta: { ...meta, cards: usage }, format: c.format, updated: c.updated };
     });
   }
   return promise;
@@ -55,6 +63,30 @@ export function imageUrl(card: Card, quality: 'low' | 'high' = 'low'): string | 
   // Limitless scans (basic Energy) are stored without extension: _LG is the light version.
   if (p.image.includes('limitlesstcg')) return quality === 'low' ? `${p.image}_LG.png` : `${p.image}.png`;
   return `${p.image}/${quality}.webp`;
+}
+
+/** When the card leaves Standard (null for basic Energy, which never rotates). */
+export function rotationOf(db: Db, card: Card): Rotation | null {
+  if (card.basicEnergy || !card.regulationMark) return null;
+  return db.format.rotations?.find((r) => r.mark === card.regulationMark) ?? null;
+}
+
+/** The next rotation (the earliest one listed). */
+export function nextRotation(db: Db): Rotation | undefined {
+  return [...(db.format.rotations ?? [])].sort((a, b) => a.date.localeCompare(b.date))[0];
+}
+
+export function rotatesNext(db: Db, card: Card): boolean {
+  const next = nextRotation(db);
+  return !!next && rotationOf(db, card)?.mark === next.mark;
+}
+
+let upcomingPromise: Promise<UpcomingSet[]> | null = null;
+export function loadUpcoming(): Promise<UpcomingSet[]> {
+  upcomingPromise ??= fetch(`${import.meta.env.BASE_URL}data/upcoming.json`)
+    .then((r) => (r.ok ? r.json() : { sets: [] }))
+    .then((d) => d.sets ?? []);
+  return upcomingPromise;
 }
 
 export function usageOf(db: Db, card: Card) {

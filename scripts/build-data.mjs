@@ -48,7 +48,8 @@ function textKey(c) {
   if (c.category === 'Pokemon') {
     return JSON.stringify([c.name, c.hp, c.stage, (c.abilities || []).map((a) => [a.name, a.effect]), (c.attacks || []).map((a) => [a.name, a.damage, a.effect, a.cost])]);
   }
-  return JSON.stringify([c.name, c.effect ?? '']);
+  // Trainers and Energy with the same name are the same card in tournament rules (wording may differ between prints).
+  return JSON.stringify([c.category, c.name]);
 }
 
 async function buildCards() {
@@ -102,8 +103,10 @@ async function buildCards() {
     const s = setInfo.get(c.set.id);
     // TCGdex has no scans for basic Energy sets: use the official scans hosted by Limitless.
     const image = c.image ?? (basicEnergy && LIMITLESS_ENERGY_SETS.has(s.code) ? `${LIMITLESS_IMG}/${s.code}/${s.code}_${String(c.localId).padStart(3, '0')}_R_EN` : null);
-    g.prints.push({ id: c.id, set: s.code, setName: s.name, number: c.localId, rarity: c.rarity, image, date: s.releaseDate, illustrator: c.illustrator });
+    g.prints.push({ id: c.id, set: s.code, setName: s.name, number: c.localId, rarity: c.rarity, image, date: s.releaseDate, illustrator: c.illustrator, mark: c.regulationMark });
     if (/ace spec/i.test(c.rarity ?? '')) g.aceSpec = true;
+    // A card stays legal as long as one of its prints is: keep the most recent legal mark.
+    if (marks.has(c.regulationMark) && (!g.regulationMark || c.regulationMark > g.regulationMark)) g.regulationMark = c.regulationMark;
   }
   const cards = [...groups.values()].map((g) => {
     // Main print = oldest regular print (usually the cleanest art for reading the text).
@@ -118,6 +121,88 @@ async function buildCards() {
   console.log(`${cards.length} unique Standard cards (${cards.reduce((n, c) => n + c.prints.length, 0)} prints)`);
   await writeFile(path.join(OUT, 'cards.json'), JSON.stringify({ updated: new Date().toISOString(), format: CONFIG, cards }));
   return cards;
+}
+
+const SYMBOLS = { G: 'Grass', R: 'Fire', W: 'Water', L: 'Lightning', P: 'Psychic', F: 'Fighting', D: 'Darkness', M: 'Metal', C: 'Colorless', N: 'Dragon', Y: 'Fairy' };
+const strip = (h) => h.replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#0?39;/g, "'").replace(/&quot;/g, '"').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+
+async function getText(url, tries = 4) {
+  for (let i = 0; ; i++) {
+    const r = await fetch(url, { headers: { 'User-Agent': 'pokedeck-personal-app' } });
+    if (r.ok) return r.text();
+    if (i >= tries) throw new Error(`${r.status} ${url}`);
+    await new Promise((res) => setTimeout(res, (r.status === 429 ? 15000 : 1000) * (i + 1)));
+  }
+}
+
+/** Parses a Limitless card page (translated JP card) into our card shape. */
+function parseLimitlessCard(html) {
+  const block = html.slice(html.indexOf('<div class="card-text"'), html.indexOf('card-text-artist'));
+  const name = strip(block.match(/card-text-name">([\s\S]*?)<\/span>/)?.[1] ?? '');
+  const title = strip(block.match(/card-text-title">([\s\S]*?)<\/p>/)?.[1] ?? '').replace(/\s+/g, ' ');
+  const typeLine = strip(block.match(/card-text-type">([\s\S]*?)<\/p>/)?.[1] ?? '').replace(/\s+/g, ' ');
+  const [catRaw, sub] = typeLine.split(' - ').map((x) => x.trim());
+  const category = /Pok/.test(catRaw) ? 'Pokemon' : /Trainer/.test(catRaw) ? 'Trainer' : 'Energy';
+  const card = { name, category };
+  const parts = title.split(' - ').map((x) => x.trim());
+  if (category === 'Pokemon') {
+    card.types = parts[1] ? [parts[1]] : undefined;
+    card.hp = Number(parts[2]?.replace(/\D/g, '')) || undefined;
+    card.stage = sub?.replace('Stage ', 'Stage');
+    const ev = typeLine.match(/Evolves from (.+)$/);
+    if (ev) card.evolveFrom = ev[1].trim();
+    card.abilities = [...block.matchAll(/card-text-ability-info">([\s\S]*?)<\/p>\s*<p class="card-text-ability-effect">([\s\S]*?)<\/p>/g)].map((m) => ({
+      type: 'Ability',
+      name: strip(m[1]).replace(/^Ability:\s*/, ''),
+      effect: strip(m[2]),
+    }));
+    card.attacks = [...block.matchAll(/card-text-attack-info">([\s\S]*?)<\/p>\s*<p class="card-text-attack-effect">([\s\S]*?)<\/p>/g)].map((m) => {
+      const cost = [...(m[1].match(/ptcg-symbol">([^<]*)</)?.[1] ?? '')].map((x) => SYMBOLS[x] ?? x);
+      const label = strip(m[1].replace(/<span class="ptcg-symbol">[^<]*<\/span>/, ''));
+      const dmg = label.match(/\s(\d+[+×x-]?)$/);
+      const effect = strip(m[2]);
+      return { cost, name: dmg ? label.slice(0, dmg.index).trim() : label, damage: dmg?.[1], effect: effect || undefined };
+    });
+    const wrr = strip(block.match(/card-text-wrr">([\s\S]*?)<\/p>/)?.[1] ?? '');
+    const w = wrr.match(/Weakness: (\w+)/)?.[1];
+    const r = wrr.match(/Resistance: (\w+)/)?.[1];
+    card.weaknesses = w && w !== 'none' ? [{ type: w }] : undefined;
+    card.resistances = r && r !== 'none' ? [{ type: r }] : undefined;
+    card.retreat = Number(wrr.match(/Retreat: (\d+)/)?.[1] ?? 0);
+  } else {
+    card.trainerType = category === 'Trainer' ? sub : undefined;
+    const sections = block.split('card-text-section').slice(2);
+    card.effect = sections.map((x) => strip(x.replace(/^[^>]*>/, '').replace(/<[^>]*$/, ''))).filter(Boolean).join('\n') || undefined;
+    card.aceSpec = /ACE SPEC/i.test(typeLine + (card.effect ?? ''));
+  }
+  const mark = html.match(/([A-Z]) Regulation Mark/)?.[1];
+  return { ...card, regulationMark: mark };
+}
+
+async function buildUpcoming(cards) {
+  const known = new Set(cards.map((c) => c.name));
+  const out = [];
+  for (const set of CONFIG.upcomingSets ?? []) {
+    const list = await getText(`https://limitlesstcg.com/cards/jp/${set.jp}`);
+    const nums = [...new Set([...list.matchAll(new RegExp(`/cards/jp/${set.jp}/(\\d+)"`, 'g'))].map((m) => Number(m[1])))].sort((a, b) => a - b);
+    console.log(`upcoming ${set.jp} (${set.en}): ${nums.length} cards`);
+    const parsed = await pool(nums, 2, async (n) => {
+      const html = await getText(`https://limitlesstcg.com/cards/jp/${set.jp}/${n}?translate=en`);
+      const c = parseLimitlessCard(html);
+      const image = `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${set.jp}/${set.jp}_${n}_R_JP`;
+      for (const k of Object.keys(c)) if (c[k] === undefined || (Array.isArray(c[k]) && !c[k].length)) delete c[k];
+      return {
+        ...c,
+        id: `${set.jp}-${n}`,
+        basicEnergy: false,
+        aceSpec: !!c.aceSpec,
+        alreadyKnown: known.has(c.name),
+        prints: [{ id: `${set.jp}-${n}`, set: set.jp, setName: `${set.en} (JP : ${set.jpName})`, number: String(n), image, date: set.date, mark: c.regulationMark }],
+      };
+    });
+    out.push({ ...set, cards: parsed.filter((c) => c.name) });
+  }
+  await writeFile(path.join(OUT, 'upcoming.json'), JSON.stringify({ updated: new Date().toISOString(), sets: out }));
 }
 
 async function buildMeta(cards) {
@@ -202,6 +287,13 @@ if (args.has('--skip-cards') && existsSync(path.join(OUT, 'cards.json'))) {
   cards = JSON.parse(await readFile(path.join(OUT, 'cards.json'), 'utf8')).cards;
 } else {
   cards = await buildCards();
+}
+if (!args.has('--skip-upcoming')) {
+  try {
+    await buildUpcoming(cards);
+  } catch (e) {
+    console.warn('Upcoming refresh failed, keeping previous upcoming.json:', e.message);
+  }
 }
 if (!args.has('--skip-meta')) {
   try {

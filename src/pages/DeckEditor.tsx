@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { pct, type Db } from '../data';
+import { nextRotation, pct, rotatesNext, type Db } from '../data';
 import { exportDeck } from '../deckText';
-import { checkDeck, deckStats, isLegal } from '../legality';
+import { checkDeck, deckStats, isLegal, normalizeEntries } from '../legality';
 import { deleteDeck, getDeck, saveDeck, useStore } from '../store';
 import type { Card, Deck } from '../types';
 import { CardImage, CardModal, cardSubtitle } from '../components/CardBits';
@@ -19,7 +19,9 @@ export function DeckEditor({ db }: { db: Db }) {
   const nav = useNavigate();
   useStore(); // re-render when a sync brings a newer version
   const stored = getDeck(id);
-  const [deck, setDeck] = useState<Deck | undefined>(stored);
+  const [rawDeck, setDeck] = useState<Deck | undefined>(stored);
+  // Cards may be stored under an older print id: always work on current ids.
+  const deck = useMemo(() => (rawDeck ? { ...rawDeck, cards: normalizeEntries(db, rawDeck.cards) } : undefined), [rawDeck, db]);
   const [filters, setFilters] = useState(defaultFilters);
   const [open, setOpen] = useState<Card | null>(null);
   const [tab, setTab] = useState<'search' | 'deck'>('search');
@@ -27,8 +29,8 @@ export function DeckEditor({ db }: { db: Db }) {
   const results = useFilteredCards(db, filters);
 
   useEffect(() => {
-    if (stored && (!deck || stored.updated_at > deck.updated_at)) setDeck(stored);
-  }, [stored, deck]);
+    if (stored && (!rawDeck || stored.updated_at > rawDeck.updated_at)) setDeck(stored);
+  }, [stored, rawDeck]);
 
   const counts = useMemo(() => new Map(deck?.cards.map((e) => [e.id, e.count])), [deck]);
   if (!deck) return <main className="page"><p>Deck introuvable.</p></main>;
@@ -43,6 +45,11 @@ export function DeckEditor({ db }: { db: Db }) {
 
   const issues = checkDeck(db, deck.cards);
   const stats = deckStats(db, deck.cards);
+  const next = nextRotation(db);
+  const leaving = deck.cards.reduce((n, e) => {
+    const c = db.byId.get(e.id);
+    return n + (c && rotatesNext(db, c) ? e.count : 0);
+  }, 0);
   const legal = isLegal(issues);
 
   const remove = () => {
@@ -71,7 +78,7 @@ export function DeckEditor({ db }: { db: Db }) {
       </div>
       <div className="editor-cols">
         <section className={`editor-search ${tab === 'search' ? '' : 'hide-mobile'}`}>
-          <FilterBar value={filters} onChange={setFilters} />
+          <FilterBar value={filters} onChange={setFilters} rotationLabel={next?.label} />
           <CardGrid
             db={db}
             cards={results}
@@ -91,6 +98,12 @@ export function DeckEditor({ db }: { db: Db }) {
               {issues.map((i, k) => <li key={k} className={i.level}>{i.message}</li>)}
               {!issues.length && <li className="ok">Deck valide pour le format Standard.</li>}
             </ul>
+            {next && leaving > 0 && (
+              <p className="rot-text small">
+                ⟳ {leaving} carte{leaving > 1 ? 's' : ''} sorte{leaving > 1 ? 'nt' : ''} du Standard en {next.label}
+                {next.official ? '' : ' (date estimée)'} : badge ⟳ sur la carte.
+              </p>
+            )}
           </div>
           {SECTIONS.map((s) => {
             const rows = deck.cards
@@ -108,7 +121,10 @@ export function DeckEditor({ db }: { db: Db }) {
                       <button className="thumb" onClick={() => setOpen(c)}><CardImage card={c} /></button>
                       <button className="deck-row-name" onClick={() => setOpen(c)}>
                         <span>{c.name}</span>
-                        <span className="muted small">{cardSubtitle(c)}{u ? ` · ${pct(u.rate)} des decks` : ''}</span>
+                        <span className="muted small">
+                          {rotatesNext(db, c) && <span className="rot-text">⟳ </span>}
+                          {cardSubtitle(c)}{u ? ` · ${pct(u.rate)} des decks` : ''}
+                        </span>
                       </button>
                       <div className="stepper">
                         <button onClick={() => add(c, -1)} aria-label="Retirer">−</button>

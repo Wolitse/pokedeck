@@ -6,6 +6,7 @@ import { DecksPage } from './pages/DecksPage';
 import { DeckEditor } from './pages/DeckEditor';
 import { MetaPage } from './pages/MetaPage';
 import { AccountPage } from './pages/AccountPage';
+import { UpcomingPage } from './pages/UpcomingPage';
 
 export default function App() {
   const db = useDb();
@@ -19,6 +20,7 @@ export default function App() {
           <NavLink to="/cards">Cartes</NavLink>
           <NavLink to="/decks">Decks</NavLink>
           <NavLink to="/meta">Méta</NavLink>
+          <NavLink to="/upcoming">À venir</NavLink>
           <NavLink to="/account">{session ? '●' : 'Compte'}</NavLink>
         </nav>
       </header>
@@ -30,6 +32,7 @@ export default function App() {
           <Route path="/decks" element={<DecksPage db={db} />} />
           <Route path="/decks/:id" element={<DeckEditor db={db} />} />
           <Route path="/meta" element={<MetaPage db={db} />} />
+          <Route path="/upcoming" element={<UpcomingPage db={db} />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="*" element={<Navigate to="/cards" replace />} />
         </Routes>

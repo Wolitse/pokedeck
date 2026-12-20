@@ -20,6 +20,7 @@ export interface Print {
   image: string | null;
   date?: string;
   illustrator?: string;
+  mark?: string;
 }
 
 export interface Card {
@@ -42,6 +43,8 @@ export interface Card {
   aceSpec: boolean;
   regulationMark?: string;
   prints: Print[];
+  /** Upcoming cards only: a card with this name already exists in Standard. */
+  alreadyKnown?: boolean;
 }
 
 export interface CardUsage {
@@ -59,10 +62,26 @@ export interface Meta {
   cards: Record<string, CardUsage>;
 }
 
+export interface Rotation {
+  mark: string;
+  date: string;
+  label: string;
+  official: boolean;
+}
+
 export interface FormatConfig {
   name: string;
   legalRegulationMarks: string[];
   banned: string[];
+  rotations: Rotation[];
+}
+
+export interface UpcomingSet {
+  jp: string;
+  jpName: string;
+  en: string;
+  date: string;
+  cards: Card[];
 }
 
 export interface DeckEntry {

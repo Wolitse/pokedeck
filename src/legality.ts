@@ -14,6 +14,16 @@ export interface DeckStats {
   basics: number;
 }
 
+/** Maps entries to each card's current id (merging duplicates), so old print ids keep working. */
+export function normalizeEntries(db: Db, entries: DeckEntry[]): DeckEntry[] {
+  const m = new Map<string, number>();
+  for (const e of entries) {
+    const id = db.byId.get(e.id)?.id ?? e.id;
+    m.set(id, (m.get(id) ?? 0) + e.count);
+  }
+  return [...m].map(([id, count]) => ({ id, count }));
+}
+
 export function deckStats(db: Db, entries: DeckEntry[]): DeckStats {
   const s = { total: 0, pokemon: 0, trainer: 0, energy: 0, basics: 0 };
   for (const e of entries) {

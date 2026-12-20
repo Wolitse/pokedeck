@@ -1,9 +1,44 @@
 {
   "name": "Standard",
-  "legalRegulationMarks": ["H", "I", "J"],
-  "series": ["sv", "me"],
+  "legalRegulationMarks": [
+    "H",
+    "I",
+    "J"
+  ],
+  "series": [
+    "sv",
+    "me"
+  ],
   "banned": [],
   "metaDays": 30,
   "metaMinPlayers": 32,
-  "metaTopPlacings": 32
+  "metaTopPlacings": 32,
+  "rotations": [
+    {
+      "mark": "H",
+      "date": "2027-04-10",
+      "label": "avril 2027",
+      "official": false
+    },
+    {
+      "mark": "I",
+      "date": "2028-04-01",
+      "label": "printemps 2028",
+      "official": false
+    },
+    {
+      "mark": "J",
+      "date": "2029-04-01",
+      "label": "printemps 2029",
+      "official": false
+    }
+  ],
+  "upcomingSets": [
+    {
+      "jp": "M7",
+      "jpName": "Aura Seeker",
+      "en": "Flowing Fists",
+      "date": "2027-02-06"
+    }
+  ]
 }

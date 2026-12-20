@@ -2,16 +2,18 @@ import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Db } from '../data';
 import type { Card } from '../types';
-import { CardImage, TYPES, UsageBadge } from './CardBits';
+import { CardImage, RotationBadge, TYPES, UsageBadge } from './CardBits';
+import { rotatesNext } from '../data';
 
 export interface Filters {
   q: string;
   category: '' | Card['category'];
   type: string;
   sort: 'popular' | 'name' | 'recent';
+  rotation: '' | 'leaving' | 'staying';
 }
 
-export const defaultFilters: Filters = { q: '', category: '', type: '', sort: 'popular' };
+export const defaultFilters: Filters = { q: '', category: '', type: '', sort: 'popular', rotation: '' };
 
 function searchable(c: Card): string {
   return [c.name, c.effect, ...(c.attacks ?? []).flatMap((a) => [a.name, a.effect]), ...(c.abilities ?? []).flatMap((a) => [a.name, a.effect]), c.trainerType]
@@ -27,6 +29,7 @@ export function useFilteredCards(db: Db, f: Filters): Card[] {
     const list = db.cards.filter((c) => {
       if (f.category && c.category !== f.category) return false;
       if (f.type && !(c.types ?? []).includes(f.type) && c.name !== `${f.type} Energy`) return false;
+      if (f.rotation && rotatesNext(db, c) !== (f.rotation === 'leaving')) return false;
       if (!terms.length) return true;
       const name = c.name.toLowerCase();
       const text = index.get(c)!;
@@ -46,7 +49,7 @@ export function useFilteredCards(db: Db, f: Filters): Card[] {
   }, [db, f, index]);
 }
 
-export function FilterBar({ value, onChange }: { value: Filters; onChange: (f: Filters) => void }) {
+export function FilterBar({ value, onChange, rotationLabel }: { value: Filters; onChange: (f: Filters) => void; rotationLabel?: string }) {
   const set = (p: Partial<Filters>) => onChange({ ...value, ...p });
   return (
     <div className="filters">
@@ -67,6 +70,13 @@ export function FilterBar({ value, onChange }: { value: Filters; onChange: (f: F
         <option value="name">Nom</option>
         <option value="recent">Plus récentes</option>
       </select>
+      {rotationLabel && (
+        <select value={value.rotation} onChange={(e) => set({ rotation: e.target.value as Filters['rotation'] })} aria-label="Rotation">
+          <option value="">Rotation : toutes</option>
+          <option value="leaving">Sortent en {rotationLabel}</option>
+          <option value="staying">Restent après {rotationLabel}</option>
+        </select>
+      )}
     </div>
   );
 }
@@ -107,6 +117,7 @@ export function CardGrid({
               <CardImage card={c} />
             </button>
             <UsageBadge db={db} card={c} />
+            <RotationBadge db={db} card={c} />
             {badge?.(c)}
             {onAdd && (
               <button className="tile-add" onClick={() => onAdd(c)} aria-label={`Ajouter ${c.name}`}>

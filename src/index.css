@@ -151,7 +151,13 @@ details summary { cursor: pointer; color: var(--muted); }
   .grid { grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 0.5rem; }
   .editor .grid { grid-template-columns: repeat(auto-fill, minmax(95px, 1fr)); }
   .topbar { gap: 0.4rem; }
-  .topbar nav a { padding: 0.4rem 0.5rem; }
+  .topbar nav { gap: 0; }
+  .topbar nav a { padding: 0.4rem 0.4rem; white-space: nowrap; font-size: 0.92rem; }
+  .topbar .logo { font-size: 0.95rem; }
   .bar-row { grid-template-columns: 1fr 70px 44px; }
 }
 .deck-item .deck-card { padding-right: 96px; }
+.rot-badge { position: absolute; top: 6px; left: 6px; background: rgba(0, 0, 0, 0.78); color: #ff9f5a; font-size: 0.7rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; pointer-events: none; }
+.rot-text { color: #ff9f5a; }
+.rot-panel { border-color: #ff9f5a66; }
+.new-badge { position: absolute; top: 6px; left: 6px; background: var(--ok); color: #0b2b1d; font-size: 0.7rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; pointer-events: none; }
