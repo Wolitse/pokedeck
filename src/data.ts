@@ -7,6 +7,8 @@ export interface Db {
   byPrint: Map<string, Card>; // "SET-number" and print id -> card
   meta: Meta;
   format: FormatConfig;
+  /** Cards from upcoming expansions (not legal yet). */
+  upcoming: Card[];
   updated: string;
 }
 
@@ -20,7 +22,10 @@ export function loadDb(): Promise<Db> {
     promise = Promise.all([
       fetch(`${base}data/cards.json`).then((r) => r.json()),
       fetch(`${base}data/meta.json`).then((r) => r.json()),
-    ]).then(([c, meta]) => {
+      fetch(`${base}data/upcoming.json`)
+        .then((r) => (r.ok ? r.json() : { sets: [] }))
+        .catch(() => ({ sets: [] })),
+    ]).then(([c, meta, up]) => {
       const cards: Card[] = c.cards;
       const byId = new Map<string, Card>();
       const byPrint = new Map<string, Card>();
@@ -33,13 +38,31 @@ export function loadDb(): Promise<Db> {
           byPrint.set(`${p.set.toUpperCase()}-${normNum(p.number)}`, card);
         }
       }
+      // Upcoming cards can be put in decks. Once their set is out, they resolve to the released English card.
+      const upcoming: Card[] = [];
+      for (const set of (up.sets ?? []) as UpcomingSet[]) {
+        const released = Date.now() >= new Date(set.date).getTime();
+        for (const card of set.cards) {
+          const real = released
+            ? cards.find((x) => x.name === card.name && x.prints.some((p) => (p.date ?? '') >= set.date))
+            : undefined;
+          if (real) {
+            byId.set(card.id, real);
+            continue;
+          }
+          if (released) continue;
+          const u: Card = { ...card, upcoming: { en: set.en, jpName: set.jpName, date: set.date } };
+          upcoming.push(u);
+          byId.set(u.id, u);
+        }
+      }
       // Usage stats are keyed by card id at build time: re-key them on the current ids.
       const usage: Meta['cards'] = {};
       for (const [k, u] of Object.entries(meta.cards as Meta['cards'])) {
         const id = byId.get(k)?.id ?? k;
         if (!usage[id] || usage[id].rate < u.rate) usage[id] = u;
       }
-      return { cards, byId, byPrint, meta: { ...meta, cards: usage }, format: c.format, updated: c.updated };
+      return { cards, byId, byPrint, meta: { ...meta, cards: usage }, format: c.format, updated: c.updated, upcoming };
     });
   }
   return promise;

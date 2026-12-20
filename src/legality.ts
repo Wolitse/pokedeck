@@ -53,6 +53,16 @@ export function checkDeck(db: Db, entries: DeckEntry[]): Issue[] {
     issues.push({ level: 'error', message: `${unknown.length} carte(s) hors du format Standard.` });
   }
 
+  const soon = cards.filter((x) => x.c?.upcoming);
+  if (soon.length) {
+    const d = new Date(soon[0].c!.upcoming!.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    const n = soon.reduce((s, x) => s + x.e.count, 0);
+    issues.push({
+      level: 'error',
+      message: `${n} carte${n > 1 ? 's' : ''} pas encore sortie${n > 1 ? 's' : ''} (${soon[0].c!.upcoming!.en}, le ${d}) : ${[...new Set(soon.map((x) => x.c!.name))].join(', ')}.`,
+    });
+  }
+
   const banned = new Set(db.format.banned);
   for (const { c } of cards) {
     if (c && banned.has(c.name)) issues.push({ level: 'error', message: `${c.name} est bannie en Standard.` });

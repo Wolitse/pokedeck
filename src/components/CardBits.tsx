@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 import { imageUrl, pct, rotationOf, rotatesNext, usageOf, type Db } from '../data';
-import type { Card, UpcomingSet } from '../types';
+import type { Card, UpcomingInfo } from '../types';
 
 const TYPE_COLORS: Record<string, string> = {
   Grass: '#3fa34d', Fire: '#e4572e', Water: '#2d8fe0', Lightning: '#f2c12e', Psychic: '#9b59b6',
@@ -41,6 +41,10 @@ const fmtDate = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'n
 
 /** Small corner tag on cards that leave Standard at the next rotation. */
 export function RotationBadge({ db, card }: { db: Db; card: Card }) {
+  if (card.upcoming) {
+    const d = new Date(card.upcoming.date).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' });
+    return <span className="new-badge" title={`Arrive avec ${card.upcoming.en}`}>À venir · {d}</span>;
+  }
   if (!rotatesNext(db, card)) return null;
   const r = rotationOf(db, card)!;
   return (
@@ -50,7 +54,7 @@ export function RotationBadge({ db, card }: { db: Db; card: Card }) {
   );
 }
 
-function StandardPanel({ db, card, upcoming }: { db: Db; card: Card; upcoming?: UpcomingSet }) {
+function StandardPanel({ db, card, upcoming }: { db: Db; card: Card; upcoming?: UpcomingInfo }) {
   if (upcoming) {
     return (
       <section className="panel">
@@ -164,8 +168,9 @@ export function CardModal({
   /** Sticky bar at the bottom of the modal (always visible on phones). */
   actions?: ReactNode;
   /** Set for cards from a not-yet-released expansion. */
-  upcoming?: UpcomingSet;
+  upcoming?: UpcomingInfo;
 }) {
+  upcoming ??= card.upcoming;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);

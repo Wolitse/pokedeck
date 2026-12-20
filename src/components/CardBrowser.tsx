@@ -11,9 +11,10 @@ export interface Filters {
   type: string;
   sort: 'popular' | 'name' | 'recent';
   rotation: '' | 'leaving' | 'staying';
+  upcoming: boolean;
 }
 
-export const defaultFilters: Filters = { q: '', category: '', type: '', sort: 'popular', rotation: '' };
+export const defaultFilters: Filters = { q: '', category: '', type: '', sort: 'popular', rotation: '', upcoming: false };
 
 function searchable(c: Card): string {
   return [c.name, c.effect, ...(c.attacks ?? []).flatMap((a) => [a.name, a.effect]), ...(c.abilities ?? []).flatMap((a) => [a.name, a.effect]), c.trainerType]
@@ -23,10 +24,11 @@ function searchable(c: Card): string {
 }
 
 export function useFilteredCards(db: Db, f: Filters): Card[] {
-  const index = useMemo(() => new Map(db.cards.map((c) => [c, searchable(c)])), [db]);
+  const pool = useMemo(() => (f.upcoming ? [...db.cards, ...db.upcoming] : db.cards), [db, f.upcoming]);
+  const index = useMemo(() => new Map(pool.map((c) => [c, searchable(c)])), [pool]);
   return useMemo(() => {
     const terms = f.q.toLowerCase().split(/\s+/).filter(Boolean);
-    const list = db.cards.filter((c) => {
+    const list = pool.filter((c) => {
       if (f.category && c.category !== f.category) return false;
       if (f.type && !(c.types ?? []).includes(f.type) && c.name !== `${f.type} Energy`) return false;
       if (f.rotation && rotatesNext(db, c) !== (f.rotation === 'leaving')) return false;
@@ -46,10 +48,21 @@ export function useFilteredCards(db: Db, f: Filters): Card[] {
       list.sort((a, b) => Number(b.name.toLowerCase().includes(q)) - Number(a.name.toLowerCase().includes(q)));
     }
     return list;
-  }, [db, f, index]);
+  }, [db, f, index, pool]);
 }
 
-export function FilterBar({ value, onChange, rotationLabel }: { value: Filters; onChange: (f: Filters) => void; rotationLabel?: string }) {
+export function FilterBar({
+  value,
+  onChange,
+  rotationLabel,
+  allowUpcoming,
+}: {
+  value: Filters;
+  onChange: (f: Filters) => void;
+  rotationLabel?: string;
+  /** Offer a toggle to include cards from upcoming expansions. */
+  allowUpcoming?: boolean;
+}) {
   const set = (p: Partial<Filters>) => onChange({ ...value, ...p });
   return (
     <div className="filters">
@@ -60,6 +73,11 @@ export function FilterBar({ value, onChange, rotationLabel }: { value: Filters; 
             {label}
           </button>
         ))}
+        {allowUpcoming && (
+          <button className={value.upcoming ? 'chip on' : 'chip'} onClick={() => set({ upcoming: !value.upcoming })}>
+            + Cartes à venir
+          </button>
+        )}
       </div>
       <select value={value.type} onChange={(e) => set({ type: e.target.value })} aria-label="Type">
         <option value="">Tous types</option>

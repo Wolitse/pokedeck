@@ -45,6 +45,14 @@ export interface Card {
   prints: Print[];
   /** Upcoming cards only: a card with this name already exists in Standard. */
   alreadyKnown?: boolean;
+  /** Set on cards from a not-yet-released expansion (they can be put in decks to prepare). */
+  upcoming?: UpcomingInfo;
+}
+
+export interface UpcomingInfo {
+  en: string;
+  jpName: string;
+  date: string;
 }
 
 export interface CardUsage {

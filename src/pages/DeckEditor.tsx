@@ -78,7 +78,7 @@ export function DeckEditor({ db }: { db: Db }) {
       </div>
       <div className="editor-cols">
         <section className={`editor-search ${tab === 'search' ? '' : 'hide-mobile'}`}>
-          <FilterBar value={filters} onChange={setFilters} rotationLabel={next?.label} />
+          <FilterBar value={filters} onChange={setFilters} rotationLabel={next?.label} allowUpcoming />
           <CardGrid
             db={db}
             cards={results}
