@@ -25,7 +25,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png}'],
         runtimeCaching: [
-          { urlPattern: /\/data\/.*\.json$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'card-data' } },
+          // Network first so data updates (new cards, meta, images) show up right away; cache only offline.
+          { urlPattern: /\/data\/.*\.json$/, handler: 'NetworkFirst', options: { cacheName: 'card-data', networkTimeoutSeconds: 4 } },
           {
             urlPattern: /^https:\/\/(assets\.tcgdex\.net|limitlesstcg\.nyc3\.cdn\.digitaloceanspaces\.com)\//,
             handler: 'CacheFirst',
