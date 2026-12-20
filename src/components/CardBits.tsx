@@ -1,0 +1,145 @@
+import type { ReactNode } from 'react';
+import { useEffect } from 'react';
+import { imageUrl, pct, usageOf, type Db } from '../data';
+import type { Card } from '../types';
+
+const TYPE_COLORS: Record<string, string> = {
+  Grass: '#3fa34d', Fire: '#e4572e', Water: '#2d8fe0', Lightning: '#f2c12e', Psychic: '#9b59b6',
+  Fighting: '#b5651d', Darkness: '#2f3e46', Metal: '#8d99ae', Fairy: '#e84a9a', Dragon: '#b8860b', Colorless: '#d9d9d9',
+};
+const TYPE_LETTER: Record<string, string> = {
+  Grass: 'G', Fire: 'R', Water: 'W', Lightning: 'L', Psychic: 'P', Fighting: 'F', Darkness: 'D',
+  Metal: 'M', Fairy: 'Y', Dragon: 'N', Colorless: 'C',
+};
+export const TYPES = Object.keys(TYPE_COLORS);
+
+export function EnergyIcon({ type, size = 18 }: { type: string; size?: number }) {
+  return (
+    <span
+      className="energy"
+      title={type}
+      style={{ background: TYPE_COLORS[type] ?? '#888', width: size, height: size, fontSize: size * 0.55, color: type === 'Colorless' || type === 'Lightning' ? '#222' : '#fff' }}
+    >
+      {TYPE_LETTER[type] ?? '?'}
+    </span>
+  );
+}
+
+export function CardImage({ card, quality = 'low' }: { card: Card; quality?: 'low' | 'high' }) {
+  const src = imageUrl(card, quality);
+  if (src) return <img className="card-img" src={src} alt={card.name} loading="lazy" decoding="async" />;
+  const type = card.name.replace(' Energy', '');
+  return (
+    <div className="card-img card-fallback" style={{ background: TYPE_COLORS[type] ?? '#555' }}>
+      <EnergyIcon type={type} size={56} />
+      <span>{card.name}</span>
+    </div>
+  );
+}
+
+export function UsageBadge({ db, card }: { db: Db; card: Card }) {
+  const u = usageOf(db, card);
+  if (!u) return null;
+  return (
+    <span className="usage" title={`Jouée dans ${pct(u.rate)} des decks de tournoi, ${u.avg} ex. en moyenne`}>
+      {pct(u.rate)}
+    </span>
+  );
+}
+
+const CATEGORY_FR: Record<string, string> = { Pokemon: 'Pokémon', Trainer: 'Dresseur', Energy: 'Énergie' };
+const TRAINER_FR: Record<string, string> = { Item: 'Objet', Supporter: 'Supporter', Stadium: 'Stade', Tool: 'Outil' };
+
+export function cardSubtitle(c: Card): string {
+  if (c.category === 'Pokemon') return [c.stage === 'Basic' ? 'De base' : c.stage?.replace('Stage', 'Niveau '), c.hp && `${c.hp} PV`].filter(Boolean).join(' · ');
+  if (c.category === 'Trainer') return [TRAINER_FR[c.trainerType ?? ''] ?? c.trainerType, c.aceSpec && 'ACE SPEC'].filter(Boolean).join(' · ');
+  return c.basicEnergy ? 'Énergie de base' : 'Énergie spéciale';
+}
+
+export function CardText({ card }: { card: Card }) {
+  return (
+    <div className="card-text">
+      <div className="card-text-head">
+        <h2>{card.name}</h2>
+        {card.types?.map((t) => <EnergyIcon key={t} type={t} />)}
+      </div>
+      <p className="muted">
+        {CATEGORY_FR[card.category]} · {cardSubtitle(card)}
+        {card.evolveFrom && ` · évolue de ${card.evolveFrom}`}
+        {card.regulationMark && ` · marque ${card.regulationMark}`}
+      </p>
+      {card.abilities?.map((a) => (
+        <div key={a.name} className="move">
+          <div className="move-head">
+            <span className="tag ability">{a.type ?? 'Ability'}</span>
+            <strong>{a.name}</strong>
+          </div>
+          <p>{a.effect}</p>
+        </div>
+      ))}
+      {card.attacks?.map((a) => (
+        <div key={a.name} className="move">
+          <div className="move-head">
+            <span className="cost">{a.cost?.map((t, i) => <EnergyIcon key={i} type={t} size={16} />)}</span>
+            <strong>{a.name}</strong>
+            {a.damage !== undefined && <span className="damage">{a.damage}</span>}
+          </div>
+          {a.effect && <p>{a.effect}</p>}
+        </div>
+      ))}
+      {card.effect && <p className="effect">{card.effect}</p>}
+      {card.category === 'Pokemon' && (
+        <p className="muted small">
+          Faiblesse : {card.weaknesses?.map((w) => `${w.type} ${w.value ?? ''}`).join(', ') || '—'} · Résistance :{' '}
+          {card.resistances?.map((w) => `${w.type} ${w.value ?? ''}`).join(', ') || '—'} · Retraite : {card.retreat ?? 0}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function CardModal({ db, card, onClose, children }: { db: Db; card: Card; onClose: () => void; children?: ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  const u = usageOf(db, card);
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <button className="close" onClick={onClose} aria-label="Fermer">×</button>
+        <div className="modal-img">
+          <CardImage card={card} quality="high" />
+        </div>
+        <div className="modal-body">
+          <CardText card={card} />
+          <section className="panel">
+            <h3>En tournoi</h3>
+            {u ? (
+              <>
+                <p>
+                  Jouée dans <strong>{pct(u.rate)}</strong> des decks ({u.avg} ex. en moyenne) sur les {db.meta.days} derniers jours.
+                </p>
+                <p className="muted small">Surtout dans : {u.top.join(', ')}</p>
+              </>
+            ) : (
+              <p className="muted">Pas vue dans les decklists récentes.</p>
+            )}
+          </section>
+          {children}
+          <details>
+            <summary>{card.prints.length} impression(s)</summary>
+            <ul className="prints">
+              {card.prints.map((p) => (
+                <li key={p.id}>
+                  {p.setName} ({p.set} {p.number}) · {p.rarity}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </div>
+      </div>
+    </div>
+  );
+}

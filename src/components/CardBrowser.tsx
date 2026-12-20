@@ -1,0 +1,102 @@
+import type { ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Db } from '../data';
+import type { Card } from '../types';
+import { CardImage, TYPES, UsageBadge } from './CardBits';
+
+export interface Filters {
+  q: string;
+  category: '' | Card['category'];
+  type: string;
+  sort: 'popular' | 'name' | 'recent';
+}
+
+export const defaultFilters: Filters = { q: '', category: '', type: '', sort: 'popular' };
+
+function searchable(c: Card): string {
+  return [c.name, c.effect, ...(c.attacks ?? []).flatMap((a) => [a.name, a.effect]), ...(c.abilities ?? []).flatMap((a) => [a.name, a.effect]), c.trainerType]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+}
+
+export function useFilteredCards(db: Db, f: Filters): Card[] {
+  const index = useMemo(() => new Map(db.cards.map((c) => [c, searchable(c)])), [db]);
+  return useMemo(() => {
+    const terms = f.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const list = db.cards.filter((c) => {
+      if (f.category && c.category !== f.category) return false;
+      if (f.type && !(c.types ?? []).includes(f.type) && c.name !== `${f.type} Energy`) return false;
+      if (!terms.length) return true;
+      const name = c.name.toLowerCase();
+      const text = index.get(c)!;
+      return terms.every((t) => name.includes(t) || text.includes(t));
+    });
+    const rate = (c: Card) => db.meta.cards[c.id]?.rate ?? 0;
+    const date = (c: Card) => c.prints.reduce((d, p) => (p.date && p.date > d ? p.date : d), '');
+    if (f.sort === 'popular') list.sort((a, b) => rate(b) - rate(a) || a.name.localeCompare(b.name));
+    else if (f.sort === 'recent') list.sort((a, b) => date(b).localeCompare(date(a)) || a.name.localeCompare(b.name));
+    else list.sort((a, b) => a.name.localeCompare(b.name));
+    // Searching by name: put name matches first.
+    if (terms.length) {
+      const q = f.q.toLowerCase();
+      list.sort((a, b) => Number(b.name.toLowerCase().includes(q)) - Number(a.name.toLowerCase().includes(q)));
+    }
+    return list;
+  }, [db, f, index]);
+}
+
+export function FilterBar({ value, onChange }: { value: Filters; onChange: (f: Filters) => void }) {
+  const set = (p: Partial<Filters>) => onChange({ ...value, ...p });
+  return (
+    <div className="filters">
+      <input type="search" placeholder="Nom, attaque, texte…" value={value.q} onChange={(e) => set({ q: e.target.value })} />
+      <div className="chips">
+        {([['', 'Tout'], ['Pokemon', 'Pokémon'], ['Trainer', 'Dresseurs'], ['Energy', 'Énergies']] as const).map(([k, label]) => (
+          <button key={k} className={value.category === k ? 'chip on' : 'chip'} onClick={() => set({ category: k })}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <select value={value.type} onChange={(e) => set({ type: e.target.value })} aria-label="Type">
+        <option value="">Tous types</option>
+        {TYPES.map((t) => <option key={t}>{t}</option>)}
+      </select>
+      <select value={value.sort} onChange={(e) => set({ sort: e.target.value as Filters['sort'] })} aria-label="Tri">
+        <option value="popular">Plus jouées</option>
+        <option value="name">Nom</option>
+        <option value="recent">Plus récentes</option>
+      </select>
+    </div>
+  );
+}
+
+const PAGE = 60;
+
+export function CardGrid({ db, cards, onPick, badge }: { db: Db; cards: Card[]; onPick: (c: Card) => void; badge?: (c: Card) => ReactNode }) {
+  const [limit, setLimit] = useState(PAGE);
+  const sentinel = useRef<HTMLDivElement>(null);
+  useEffect(() => setLimit(PAGE), [cards]);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el) return;
+    const io = new IntersectionObserver((e) => e[0].isIntersecting && setLimit((l) => l + PAGE), { rootMargin: '600px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [cards]);
+  return (
+    <>
+      <p className="muted small">{cards.length} cartes</p>
+      <div className="grid">
+        {cards.slice(0, limit).map((c) => (
+          <button key={c.id} className="tile" onClick={() => onPick(c)} title={c.name}>
+            <CardImage card={c} />
+            <UsageBadge db={db} card={c} />
+            {badge?.(c)}
+          </button>
+        ))}
+      </div>
+      {limit < cards.length && <div ref={sentinel} className="sentinel" />}
+    </>
+  );
+}

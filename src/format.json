@@ -1,0 +1,9 @@
+{
+  "name": "Standard",
+  "legalRegulationMarks": ["H", "I", "J"],
+  "series": ["sv", "me"],
+  "banned": [],
+  "metaDays": 30,
+  "metaMinPlayers": 32,
+  "metaTopPlacings": 32
+}
