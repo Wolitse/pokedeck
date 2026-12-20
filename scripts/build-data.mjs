@@ -1,6 +1,6 @@
 // Builds public/data/cards.json (Standard-legal cards) and public/data/meta.json
 // (tournament popularity). Sources: TCGdex (cards) and Limitless play API (decklists).
-// Usage: node scripts/build-data.mjs [--skip-cards] [--skip-meta]
+// Usage: node scripts/build-data.mjs [--skip-cards] [--skip-french] [--skip-upcoming] [--skip-meta]
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -205,6 +205,46 @@ async function buildUpcoming(cards) {
   await writeFile(path.join(OUT, 'upcoming.json'), JSON.stringify({ updated: new Date().toISOString(), sets: out }));
 }
 
+/**
+ * French translations of the Standard cards (TCGdex 'fr'): name, texts and per-print French scans.
+ * Game data (cost, damage, types, HP) stays from the English card, so only words are swapped.
+ */
+async function buildFrench(cards) {
+  const FR = 'https://api.tcgdex.net/v2/fr';
+  const ids = cards.flatMap((c) => c.prints.map((p) => p.id));
+  let done = 0;
+  const fr = new Map();
+  await pool(ids, 24, async (id) => {
+    try {
+      const r = await fetch(`${FR}/cards/${encodeURIComponent(id)}`);
+      if (r.ok) fr.set(id, await r.json());
+    } catch {}
+    if (++done % 1000 === 0) console.log(`  fr ${done}/${ids.length}`);
+  });
+  const out = {};
+  const textLen = (c) => (c.effect ?? '').length + JSON.stringify(c.attacks ?? []).length + JSON.stringify(c.abilities ?? []).length;
+  for (const card of cards) {
+    const found = card.prints.map((p) => fr.get(p.id)).filter((c) => c?.name);
+    if (!found.length) continue;
+    // Some French prints have no text in TCGdex: take the one with the most text (main print first on ties).
+    const main = fr.get(card.id);
+    const best = [main, ...found].filter(Boolean).reduce((a, b) => (textLen(b) > textLen(a) ? b : a));
+    const t = { name: (main ?? best).name };
+    if (best.effect) t.effect = best.effect.trim();
+    if (card.attacks?.length && best.attacks?.length === card.attacks.length) t.attacks = best.attacks.map((a) => ({ name: a.name, effect: a.effect?.trim() || undefined }));
+    if (card.abilities?.length && best.abilities?.length === card.abilities.length) t.abilities = best.abilities.map((a) => ({ name: a.name, effect: a.effect?.trim() }));
+    const images = {};
+    for (const p of card.prints) {
+      const img = fr.get(p.id)?.image;
+      if (img) images[p.id] = img;
+    }
+    if (Object.keys(images).length) t.images = images;
+    out[card.id] = t;
+  }
+  console.log(`french: ${Object.keys(out).length}/${cards.length} cards translated`);
+  await writeFile(path.join(OUT, 'cards.fr.json'), JSON.stringify(out));
+}
+
 async function buildMeta(cards) {
   const since = Date.now() - CONFIG.metaDays * 86400e3;
   const tournaments = [];
@@ -287,6 +327,13 @@ if (args.has('--skip-cards') && existsSync(path.join(OUT, 'cards.json'))) {
   cards = JSON.parse(await readFile(path.join(OUT, 'cards.json'), 'utf8')).cards;
 } else {
   cards = await buildCards();
+}
+if (!args.has('--skip-french')) {
+  try {
+    await buildFrench(cards);
+  } catch (e) {
+    console.warn('French refresh failed, keeping previous cards.fr.json:', e.message);
+  }
 }
 if (!args.has('--skip-upcoming')) {
   try {

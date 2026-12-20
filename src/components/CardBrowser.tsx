@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Db } from '../data';
 import type { Card } from '../types';
-import { CardImage, RotationBadge, TYPES, UsageBadge } from './CardBits';
+import { CardImage, RotationBadge, TYPE_FR, TYPES, UsageBadge } from './CardBits';
 import { rotatesNext } from '../data';
 
 export interface Filters {
@@ -17,7 +17,7 @@ export interface Filters {
 export const defaultFilters: Filters = { q: '', category: '', type: '', sort: 'popular', rotation: '', upcoming: false };
 
 function searchable(c: Card): string {
-  return [c.name, c.effect, ...(c.attacks ?? []).flatMap((a) => [a.name, a.effect]), ...(c.abilities ?? []).flatMap((a) => [a.name, a.effect]), c.trainerType]
+  return [c.name, c.nameEn, c.effect, ...(c.attacks ?? []).flatMap((a) => [a.name, a.effect]), ...(c.abilities ?? []).flatMap((a) => [a.name, a.effect]), c.trainerType]
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
@@ -30,7 +30,7 @@ export function useFilteredCards(db: Db, f: Filters): Card[] {
     const terms = f.q.toLowerCase().split(/\s+/).filter(Boolean);
     const list = pool.filter((c) => {
       if (f.category && c.category !== f.category) return false;
-      if (f.type && !(c.types ?? []).includes(f.type) && c.name !== `${f.type} Energy`) return false;
+      if (f.type && !(c.types ?? []).includes(f.type) && (c.nameEn ?? c.name) !== `${f.type} Energy`) return false;
       if (f.rotation && rotatesNext(db, c) !== (f.rotation === 'leaving')) return false;
       if (!terms.length) return true;
       const name = c.name.toLowerCase();
@@ -41,7 +41,7 @@ export function useFilteredCards(db: Db, f: Filters): Card[] {
     const date = (c: Card) => c.prints.reduce((d, p) => (p.date && p.date > d ? p.date : d), '');
     if (f.sort === 'popular') list.sort((a, b) => rate(b) - rate(a) || a.name.localeCompare(b.name));
     else if (f.sort === 'recent') list.sort((a, b) => date(b).localeCompare(date(a)) || a.name.localeCompare(b.name));
-    else list.sort((a, b) => a.name.localeCompare(b.name));
+    else list.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
     // Searching by name: put name matches first.
     if (terms.length) {
       const q = f.q.toLowerCase();
@@ -81,7 +81,7 @@ export function FilterBar({
       </div>
       <select value={value.type} onChange={(e) => set({ type: e.target.value })} aria-label="Type">
         <option value="">Tous types</option>
-        {TYPES.map((t) => <option key={t}>{t}</option>)}
+        {TYPES.map((t) => <option key={t} value={t}>{TYPE_FR[t]}</option>)}
       </select>
       <select value={value.sort} onChange={(e) => set({ sort: e.target.value as Filters['sort'] })} aria-label="Tri">
         <option value="popular">Plus jouées</option>

@@ -1,4 +1,4 @@
-import type { Db } from './data';
+import { nameEn, type Db } from './data';
 import type { Card, DeckEntry } from './types';
 
 export interface Issue {
@@ -65,23 +65,25 @@ export function checkDeck(db: Db, entries: DeckEntry[]): Issue[] {
 
   const banned = new Set(db.format.banned);
   for (const { c } of cards) {
-    if (c && banned.has(c.name)) issues.push({ level: 'error', message: `${c.name} est bannie en Standard.` });
+    if (c && banned.has(nameEn(c))) issues.push({ level: 'error', message: `${c.name} est bannie en Standard.` });
   }
 
   // Max 4 copies per card name (basic Energy excepted), all versions combined.
-  const byName = new Map<string, number>();
+  const byName = new Map<string, { n: number; label: string }>();
   for (const { e, c } of cards) {
     if (!c || c.basicEnergy) continue;
-    byName.set(c.name, (byName.get(c.name) ?? 0) + e.count);
+    const k = byName.get(nameEn(c)) ?? { n: 0, label: c.name };
+    k.n += e.count;
+    byName.set(nameEn(c), k);
   }
-  for (const [name, n] of byName) {
-    if (n > 4) issues.push({ level: 'error', message: `${n} exemplaires de « ${name} » (maximum 4).` });
+  for (const { n, label } of byName.values()) {
+    if (n > 4) issues.push({ level: 'error', message: `${n} exemplaires de « ${label} » (maximum 4).` });
   }
 
   const ace = cards.filter((x) => x.c?.aceSpec).reduce((n, x) => n + x.e.count, 0);
   if (ace > 1) issues.push({ level: 'error', message: `${ace} cartes ACE SPEC (maximum 1 par deck).` });
 
-  const radiant = cards.filter((x) => x.c?.name.startsWith('Radiant ')).reduce((n, x) => n + x.e.count, 0);
+  const radiant = cards.filter((x) => (x.c && nameEn(x.c).startsWith('Radiant '))).reduce((n, x) => n + x.e.count, 0);
   if (radiant > 1) issues.push({ level: 'error', message: `${radiant} Pokémon Radieux (maximum 1 par deck).` });
 
   if (stats.total > 0 && stats.basics === 0) {
@@ -89,9 +91,10 @@ export function checkDeck(db: Db, entries: DeckEntry[]): Issue[] {
   }
 
   // Soft checks: evolutions without their pre-evolution.
-  const names = new Set(cards.map((x) => x.c?.name).filter(Boolean) as string[]);
+  const names = new Set(cards.filter((x) => x.c).map((x) => nameEn(x.c!)));
   for (const { c } of cards) {
-    if (c?.category === 'Pokemon' && c.evolveFrom && !names.has(c.evolveFrom) && !hasRareCandyPath(c, names)) {
+    const from = c?.evolveFromEn ?? c?.evolveFrom;
+    if (c?.category === 'Pokemon' && from && !names.has(from) && !hasRareCandyPath(c, names)) {
       issues.push({ level: 'warning', message: `${c.name} évolue de ${c.evolveFrom}, absent du deck.` });
     }
   }

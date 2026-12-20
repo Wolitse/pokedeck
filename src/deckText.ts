@@ -1,4 +1,4 @@
-import { findPrint, type Db } from './data';
+import { findPrint, nameEn, type Db } from './data';
 import type { DeckEntry } from './types';
 
 /** Export in the Pokémon TCG Live / Limitless text format. */
@@ -9,7 +9,7 @@ export function exportDeck(db: Db, entries: DeckEntry[]): string {
     const c = db.byId.get(e.id);
     if (!c) continue;
     const p = c.prints.find((x) => x.id === c.id) ?? c.prints[0];
-    sections[c.category].push(`${e.count} ${c.name} ${p.set} ${Number(p.number) || p.number}`);
+    sections[c.category].push(`${e.count} ${nameEn(c)} ${p.set} ${Number(p.number) || p.number}`);
     totals[c.category] += e.count;
   }
   return [
@@ -54,7 +54,7 @@ export function importDeck(db: Db, text: string): ImportResult {
     if (!card) {
       for (const [k, v] of Object.entries(ENERGY_ALIASES)) rest = rest.replace(`Basic ${k} Energy`, `${v} Energy`);
       rest = rest.replace(/^Basic (\w+ Energy)$/, '$1');
-      const candidates = db.cards.filter((c) => c.name.toLowerCase() === rest.toLowerCase());
+      const candidates = db.cards.filter((c) => [nameEn(c), c.name].some((n) => n.toLowerCase() === rest.toLowerCase()));
       // Several versions with the same name: take the most played one.
       card = candidates.sort((a, b) => (db.meta.cards[b.id]?.rate ?? 0) - (db.meta.cards[a.id]?.rate ?? 0))[0];
     }

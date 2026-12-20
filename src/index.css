@@ -161,3 +161,4 @@ details summary { cursor: pointer; color: var(--muted); }
 .rot-text { color: #ff9f5a; }
 .rot-panel { border-color: #ff9f5a66; }
 .new-badge { position: absolute; top: 6px; left: 6px; background: var(--ok); color: #0b2b1d; font-size: 0.7rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; pointer-events: none; }
+.lang-switch { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.6rem; flex-wrap: wrap; }

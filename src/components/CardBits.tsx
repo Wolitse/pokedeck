@@ -12,12 +12,18 @@ const TYPE_LETTER: Record<string, string> = {
   Metal: 'M', Fairy: 'Y', Dragon: 'N', Colorless: 'C',
 };
 export const TYPES = Object.keys(TYPE_COLORS);
+/** French names of the energy types (the interface is in French). */
+export const TYPE_FR: Record<string, string> = {
+  Grass: 'Plante', Fire: 'Feu', Water: 'Eau', Lightning: 'Électrique', Psychic: 'Psy', Fighting: 'Combat',
+  Darkness: 'Obscurité', Metal: 'Métal', Fairy: 'Fée', Dragon: 'Dragon', Colorless: 'Incolore',
+};
+const typeFr = (t: string) => TYPE_FR[t] ?? t;
 
 export function EnergyIcon({ type, size = 18 }: { type: string; size?: number }) {
   return (
     <span
       className="energy"
-      title={type}
+      title={typeFr(type)}
       style={{ background: TYPE_COLORS[type] ?? '#888', width: size, height: size, fontSize: size * 0.55, color: type === 'Colorless' || type === 'Lightning' ? '#222' : '#fff' }}
     >
       {TYPE_LETTER[type] ?? '?'}
@@ -126,7 +132,7 @@ export function CardText({ card }: { card: Card }) {
       {card.abilities?.map((a) => (
         <div key={a.name} className="move">
           <div className="move-head">
-            <span className="tag ability">{a.type ?? 'Ability'}</span>
+            <span className="tag ability">{a.type === 'Ability' || !a.type ? 'Talent' : a.type}</span>
             <strong>{a.name}</strong>
           </div>
           <p>{a.effect}</p>
@@ -145,8 +151,8 @@ export function CardText({ card }: { card: Card }) {
       {card.effect && <p className="effect">{card.effect}</p>}
       {card.category === 'Pokemon' && (
         <p className="muted small">
-          Faiblesse : {card.weaknesses?.map((w) => `${w.type} ${w.value ?? ''}`).join(', ') || '—'} · Résistance :{' '}
-          {card.resistances?.map((w) => `${w.type} ${w.value ?? ''}`).join(', ') || '—'} · Retraite : {card.retreat ?? 0}
+          Faiblesse : {card.weaknesses?.map((w) => `${typeFr(w.type)} ${w.value ?? ''}`).join(', ') || '—'} · Résistance :{' '}
+          {card.resistances?.map((w) => `${typeFr(w.type)} ${w.value ?? ''}`).join(', ') || '—'} · Retraite : {card.retreat ?? 0}
         </p>
       )}
     </div>

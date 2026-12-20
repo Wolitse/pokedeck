@@ -56,7 +56,7 @@ export function DecksPage({ db }: { db: Db }) {
           }, 0);
           const cover = d.cards
             .map((e) => db.byId.get(e.id))
-            .find((c) => c?.category === 'Pokemon' && /ex$|^Mega /.test(c.name)) ?? db.byId.get(d.cards[0]?.id);
+            .find((c) => c?.category === 'Pokemon' && /ex$|^Mega /.test(c.nameEn ?? c.name)) ?? db.byId.get(d.cards[0]?.id);
           return (
             <div key={d.id} className="deck-item">
             <Link to={`/decks/${d.id}`} className="deck-card">

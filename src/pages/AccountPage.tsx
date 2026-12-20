@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { signIn, signOut, signUp, sync, useStore } from '../store';
 import { supabase } from '../supabase';
+import { LangSwitch } from '../components/LangSwitch';
 
 export function AccountPage() {
   const { session, syncing, error } = useStore();
@@ -15,6 +16,7 @@ export function AccountPage() {
     return (
       <main className="page">
         <h1>Compte</h1>
+        <section className="panel"><h3>Langue des cartes</h3><LangSwitch /></section>
         <p className="muted">La synchronisation n'est pas encore configurée : tes decks restent sur cet appareil.</p>
       </main>
     );
@@ -23,6 +25,7 @@ export function AccountPage() {
     return (
       <main className="page narrow">
         <h1>Compte</h1>
+        <section className="panel"><h3>Langue des cartes</h3><LangSwitch /></section>
         <section className="panel">
           <p>Connecté : <strong>{session.user.email}</strong></p>
           <p className="muted small">{syncing ? 'Synchronisation…' : 'Tes decks sont synchronisés entre tes appareils.'}</p>
@@ -38,6 +41,7 @@ export function AccountPage() {
   return (
     <main className="page narrow">
       <h1>Compte</h1>
+        <section className="panel"><h3>Langue des cartes</h3><LangSwitch /></section>
       <form
         className="panel"
         onSubmit={async (e) => {

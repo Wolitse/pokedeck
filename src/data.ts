@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Card, FormatConfig, Meta, Rotation, UpcomingSet } from './types';
+import { getLang, useLang, type Lang } from './lang';
 
 export interface Db {
   cards: Card[];
@@ -9,62 +10,99 @@ export interface Db {
   format: FormatConfig;
   /** Cards from upcoming expansions (not legal yet). */
   upcoming: Card[];
+  lang: Lang;
   updated: string;
 }
 
-let promise: Promise<Db> | null = null;
+const promises = new Map<Lang, Promise<Db>>();
 
 const normNum = (n: string) => String(Number(n) || n).toUpperCase();
 
-export function loadDb(): Promise<Db> {
-  if (!promise) {
-    const base = import.meta.env.BASE_URL;
-    promise = Promise.all([
-      fetch(`${base}data/cards.json`).then((r) => r.json()),
-      fetch(`${base}data/meta.json`).then((r) => r.json()),
-      fetch(`${base}data/upcoming.json`)
-        .then((r) => (r.ok ? r.json() : { sets: [] }))
-        .catch(() => ({ sets: [] })),
-    ]).then(([c, meta, up]) => {
-      const cards: Card[] = c.cards;
-      const byId = new Map<string, Card>();
-      const byPrint = new Map<string, Card>();
-      for (const card of cards) byId.set(card.id, card);
-      for (const card of cards) {
-        // Decks may reference an older print id (the main print changes when a card is reprinted).
-        for (const p of card.prints) if (!byId.has(p.id)) byId.set(p.id, card);
-        for (const p of card.prints) {
-          byPrint.set(p.id, card);
-          byPrint.set(`${p.set.toUpperCase()}-${normNum(p.number)}`, card);
+interface FrText {
+  name: string;
+  effect?: string;
+  attacks?: { name: string; effect?: string }[];
+  abilities?: { name: string; effect?: string }[];
+  images?: Record<string, string>;
+}
+
+/** Same card with French words and scans; game data (costs, damage, types) stays from the English card. */
+function toFrench(c: Card, t: FrText | undefined, frName: Map<string, string>): Card {
+  if (!t) return c;
+  return {
+    ...c,
+    nameEn: c.name,
+    evolveFromEn: c.evolveFrom,
+    name: t.name,
+    evolveFrom: c.evolveFrom ? (frName.get(c.evolveFrom) ?? c.evolveFrom) : undefined,
+    effect: t.effect ?? c.effect,
+    attacks: c.attacks?.map((a, i) => ({ ...a, name: t.attacks?.[i]?.name ?? a.name, effect: t.attacks ? t.attacks[i]?.effect : a.effect })),
+    abilities: c.abilities?.map((a, i) => ({ ...a, name: t.abilities?.[i]?.name ?? a.name, effect: t.abilities?.[i]?.effect ?? a.effect })),
+    prints: c.prints.map((p) => (t.images?.[p.id] ? { ...p, image: t.images[p.id] } : p)),
+  };
+}
+
+export function loadDb(lang: Lang = getLang()): Promise<Db> {
+  const cached = promises.get(lang);
+  if (cached) return cached;
+  const base = import.meta.env.BASE_URL;
+  const promise = Promise.all([
+    fetch(`${base}data/cards.json`).then((r) => r.json()),
+    fetch(`${base}data/meta.json`).then((r) => r.json()),
+    fetch(`${base}data/upcoming.json`)
+      .then((r) => (r.ok ? r.json() : { sets: [] }))
+      .catch(() => ({ sets: [] })),
+    lang === 'fr'
+      ? fetch(`${base}data/cards.fr.json`)
+          .then((r): Promise<Record<string, FrText>> => (r.ok ? r.json() : Promise.resolve({})))
+          .catch((): Record<string, FrText> => ({}))
+      : Promise.resolve(null),
+  ]).then(([c, meta, up, fr]) => {
+    let cards: Card[] = c.cards;
+    if (fr) {
+      const frName = new Map<string, string>();
+      for (const card of cards) if (fr[card.id] && !frName.has(card.name)) frName.set(card.name, fr[card.id].name);
+      cards = cards.map((card) => toFrench(card, fr[card.id], frName));
+      cards.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    }
+    const byId = new Map<string, Card>();
+    const byPrint = new Map<string, Card>();
+    for (const card of cards) byId.set(card.id, card);
+    for (const card of cards) {
+      // Decks may reference an older print id (the main print changes when a card is reprinted).
+      for (const p of card.prints) if (!byId.has(p.id)) byId.set(p.id, card);
+      for (const p of card.prints) {
+        byPrint.set(p.id, card);
+        byPrint.set(`${p.set.toUpperCase()}-${normNum(p.number)}`, card);
+      }
+    }
+    // Upcoming cards can be put in decks. Once their set is out, they resolve to the released English card.
+    const upcoming: Card[] = [];
+    for (const set of (up.sets ?? []) as UpcomingSet[]) {
+      const released = Date.now() >= new Date(set.date).getTime();
+      for (const card of set.cards) {
+        const real = released
+          ? cards.find((x) => (x.nameEn ?? x.name) === card.name && x.prints.some((p) => (p.date ?? '') >= set.date))
+          : undefined;
+        if (real) {
+          byId.set(card.id, real);
+          continue;
         }
+        if (released) continue;
+        const u: Card = { ...card, upcoming: { en: set.en, jpName: set.jpName, date: set.date } };
+        upcoming.push(u);
+        byId.set(u.id, u);
       }
-      // Upcoming cards can be put in decks. Once their set is out, they resolve to the released English card.
-      const upcoming: Card[] = [];
-      for (const set of (up.sets ?? []) as UpcomingSet[]) {
-        const released = Date.now() >= new Date(set.date).getTime();
-        for (const card of set.cards) {
-          const real = released
-            ? cards.find((x) => x.name === card.name && x.prints.some((p) => (p.date ?? '') >= set.date))
-            : undefined;
-          if (real) {
-            byId.set(card.id, real);
-            continue;
-          }
-          if (released) continue;
-          const u: Card = { ...card, upcoming: { en: set.en, jpName: set.jpName, date: set.date } };
-          upcoming.push(u);
-          byId.set(u.id, u);
-        }
-      }
-      // Usage stats are keyed by card id at build time: re-key them on the current ids.
-      const usage: Meta['cards'] = {};
-      for (const [k, u] of Object.entries(meta.cards as Meta['cards'])) {
-        const id = byId.get(k)?.id ?? k;
-        if (!usage[id] || usage[id].rate < u.rate) usage[id] = u;
-      }
-      return { cards, byId, byPrint, meta: { ...meta, cards: usage }, format: c.format, updated: c.updated, upcoming };
-    });
-  }
+    }
+    // Usage stats are keyed by card id at build time: re-key them on the current ids.
+    const usage: Meta['cards'] = {};
+    for (const [k, u] of Object.entries(meta.cards as Meta['cards'])) {
+      const id = byId.get(k)?.id ?? k;
+      if (!usage[id] || usage[id].rate < u.rate) usage[id] = u;
+    }
+    return { cards, byId, byPrint, meta: { ...meta, cards: usage }, format: c.format, updated: c.updated, upcoming, lang };
+  });
+  promises.set(lang, promise);
   return promise;
 }
 
@@ -73,10 +111,15 @@ export function findPrint(db: Db, set: string, number: string): Card | undefined
 }
 
 export function useDb(): Db | null {
+  const lang = useLang();
   const [db, setDb] = useState<Db | null>(null);
   useEffect(() => {
-    loadDb().then(setDb);
-  }, []);
+    let live = true;
+    loadDb(lang).then((d) => live && setDb(d));
+    return () => {
+      live = false;
+    };
+  }, [lang]);
   return db;
 }
 
@@ -103,6 +146,9 @@ export function rotatesNext(db: Db, card: Card): boolean {
   const next = nextRotation(db);
   return !!next && rotationOf(db, card)?.mark === next.mark;
 }
+
+/** English name, used by the rules and the deck text format whatever the display language. */
+export const nameEn = (c: Card) => c.nameEn ?? c.name;
 
 let upcomingPromise: Promise<UpcomingSet[]> | null = null;
 export function loadUpcoming(): Promise<UpcomingSet[]> {

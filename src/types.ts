@@ -31,6 +31,9 @@ export interface Card {
   types?: string[];
   stage?: string;
   evolveFrom?: string;
+  /** English name and pre-evolution, kept when the cards are shown in French (rules work on English names). */
+  nameEn?: string;
+  evolveFromEn?: string;
   abilities?: Ability[];
   attacks?: Attack[];
   weaknesses?: { type: string; value?: string }[];
