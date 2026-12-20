@@ -51,7 +51,10 @@ export function useDb(): Db | null {
 
 export function imageUrl(card: Card, quality: 'low' | 'high' = 'low'): string | null {
   const p = card.prints.find((x) => x.id === card.id) ?? card.prints.find((x) => x.image);
-  return p?.image ? `${p.image}/${quality}.webp` : null;
+  if (!p?.image) return null;
+  // Limitless scans (basic Energy) are stored without extension: _LG is the light version.
+  if (p.image.includes('limitlesstcg')) return quality === 'low' ? `${p.image}_LG.png` : `${p.image}.png`;
+  return `${p.image}/${quality}.webp`;
 }
 
 export function usageOf(db: Db, card: Card) {

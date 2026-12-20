@@ -39,6 +39,8 @@ async function pool(items, size, fn) {
   return out;
 }
 
+const LIMITLESS_IMG = 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci';
+const LIMITLESS_ENERGY_SETS = new Set(['SVE', 'MEE']);
 const BASIC_ENERGY = /^(Grass|Fire|Water|Lightning|Psychic|Fighting|Darkness|Metal|Fairy) Energy$/;
 
 /** Identity of a card for the "same name / same text" rules. */
@@ -98,7 +100,9 @@ async function buildCards() {
       groups.set(key, g);
     }
     const s = setInfo.get(c.set.id);
-    g.prints.push({ id: c.id, set: s.code, setName: s.name, number: c.localId, rarity: c.rarity, image: c.image ?? null, date: s.releaseDate, illustrator: c.illustrator });
+    // TCGdex has no scans for basic Energy sets: use the official scans hosted by Limitless.
+    const image = c.image ?? (basicEnergy && LIMITLESS_ENERGY_SETS.has(s.code) ? `${LIMITLESS_IMG}/${s.code}/${s.code}_${String(c.localId).padStart(3, '0')}_R_EN` : null);
+    g.prints.push({ id: c.id, set: s.code, setName: s.name, number: c.localId, rarity: c.rarity, image, date: s.releaseDate, illustrator: c.illustrator });
     if (/ace spec/i.test(c.rarity ?? '')) g.aceSpec = true;
   }
   const cards = [...groups.values()].map((g) => {

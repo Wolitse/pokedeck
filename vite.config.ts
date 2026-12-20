@@ -27,7 +27,7 @@ export default defineConfig({
         runtimeCaching: [
           { urlPattern: /\/data\/.*\.json$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'card-data' } },
           {
-            urlPattern: /^https:\/\/assets\.tcgdex\.net\//,
+            urlPattern: /^https:\/\/(assets\.tcgdex\.net|limitlesstcg\.nyc3\.cdn\.digitaloceanspaces\.com)\//,
             handler: 'CacheFirst',
             options: { cacheName: 'card-images', expiration: { maxEntries: 3000, maxAgeSeconds: 60 * 60 * 24 * 60 } },
           },
