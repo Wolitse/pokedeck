@@ -76,8 +76,10 @@ function StandardPanel({ db, card, upcoming }: { db: Db; card: Card; upcoming?: 
           <strong>{next ? `en ${r.label}` : r.label}</strong> (marque {r.mark}
           {r.official ? ', date officielle' : ', date estimée'}).
         </p>
-      ) : (
+      ) : card.basicEnergy ? (
         <p>Énergie de base : toujours jouable, ne sort jamais du Standard.</p>
+      ) : (
+        <p className="muted">Date de sortie du Standard inconnue (marque {card.regulationMark ?? '?'}).</p>
       )}
       {r && !r.official && (
         <p className="muted small">La Pokémon Company n'a pas encore annoncé cette rotation : date estimée d'après les années précédentes.</p>
